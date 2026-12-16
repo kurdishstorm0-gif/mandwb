@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="ckb" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>مەندووبی پارچەی ئۆتۆمۆبێل</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+[hidden]{display:none!important}
+body{font-family:system-ui,"Noto Naskh Arabic",Tahoma,sans-serif;min-height:100vh;padding:14px;line-height:1.7;color:#0b2433;background:linear-gradient(135deg,#0e7490,#7dd3fc 45%,#cbd5e1) fixed}
+.glass{background:rgba(255,255,255,.6);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border:1px solid #fff9;border-radius:20px;padding:16px;max-width:420px;margin:12px auto;box-shadow:0 8px 30px #082f4926}
+h1{font-size:20px;text-align:center}h2{font-size:17px}
+input,textarea{width:100%;margin-top:10px;padding:11px 14px;border:1px solid #94a3b8;border-radius:12px;background:#fff;font:inherit;font-size:16px}
+button,.btn{display:block;width:100%;margin-top:10px;padding:11px;border:0;border-radius:999px;background:#0b2433;color:#fff;font:inherit;font-weight:700;cursor:pointer;text-align:center;text-decoration:none}
+.alt{background:#fffc;color:#0b2433}
+.wa{background:#15803d}
+.row{display:flex;gap:8px}
+.box{background:#fffc;border-radius:14px;padding:12px;margin-top:10px;white-space:pre-line;overflow-wrap:anywhere}
+#adminLink{background:none;color:#0b2433;font-weight:400;font-size:13px}
+#msg{position:fixed;bottom:14px;inset-inline:14px;margin:auto;max-width:420px;background:#0b2433;color:#fff;border-radius:12px;padding:10px;text-align:center}
+#msg:empty{display:none}
+</style>
+</head>
+<body>
+<main class="glass" id="auth" hidden>
+  <h1>🚗 مەندووبی پارچەی ئۆتۆمۆبێل</h1>
+  <div class="row"><button type="button" id="tLogin">چوونەژوورەوە</button><button type="button" class="alt" id="tSign">دروستکردنی ئەکاونت</button></div>
+  <form id="authForm">
+    <input id="name" placeholder="ناوی تەواو" hidden>
+    <input id="email" type="email" dir="ltr" placeholder="Gmail" required>
+    <input id="pass" type="password" dir="ltr" placeholder="Password" required minlength="6">
+    <button id="go">چوونەژوورەوە</button>
+  </form>
+</main>
+<main class="glass" id="phoneView" hidden>
+  <h2>ژمارەی وەتسئەپەکەت بنووسە</h2>
+  <form id="phoneForm"><input id="phone" type="tel" dir="ltr" placeholder="07501234567" required><button>بەردەوامبە</button></form>
+</main>
+<main class="glass" id="codeView" hidden>
+  <h2>چالاککردنی ئەکاونت</h2>
+  <p>ئەم نامەیە کۆپی بکە و بە وەتسئەپ بۆمان بنێرە:</p>
+  <div class="box" id="waText"></div>
+  <button type="button" class="alt" id="copy">کۆپیکردن</button>
+  <a class="btn wa" href="https://wa.me/p4yzm" target="_blank" rel="noopener">💬 کردنەوەی وەتسئەپ</a>
+  <form id="codeForm"><textarea id="code" dir="ltr" rows="3" placeholder="کۆدی چالاککردن لێرە پەیست بکە" required></textarea><button>پشتڕاستکردنەوە</button></form>
+  <button type="button" class="alt" id="change">گۆڕینی ژمارە</button>
+</main>
+<main class="glass" id="home" hidden>
+  <h2>✅ ئەکاونتەکەت چالاکە</h2>
+  <div class="box" id="who"></div>
+  <button type="button" class="alt" id="logout">دەرچوون</button>
+</main>
+<div id="admin" hidden>
+  <section class="glass" id="setup">
+    <h2>🔑 ڕێکخستنی سوپەر ئەدمین (تەنها یەک جار)</h2>
+    <button type="button" id="make">دروستکردنی کلیل و داگرتنی فایلی نوێ</button>
+    <textarea id="restore" dir="ltr" rows="3" placeholder="یان کلیلە پاشەکەوتکراوەکەت لێرە پەیست بکە"></textarea>
+    <button type="button" class="alt" id="restoreBtn">گەڕاندنەوەی کلیل</button>
+  </section>
+  <section class="glass" id="panel">
+    <h2>🛡️ سوپەر ئەدمین</h2>
+    <form id="signForm"><textarea id="request" rows="6" placeholder="نامەی وەتسئەپی مەندووب لێرە پەیست بکە" required></textarea><button>دروستکردنی کۆد</button></form>
+    <button type="button" class="alt" id="backup">کۆپیکردنی کلیلی نهێنی (پاشەکەوت)</button>
+    <button type="button" class="alt" id="download">داگرتنەوەی فایلی مەندووبەکان</button>
+    <h2 style="margin-top:14px">پەسەندکراوەکان</h2><div id="list"></div>
+  </section>
+  <button type="button" class="glass alt" id="back">گەڕانەوە</button>
+</div>
+<button type="button" id="adminLink" hidden>سوپەر ئەدمین</button>
+<p id="msg" role="status"></p>
+<script>
+const PUBLIC_KEY='';
+const SOURCE='<!DOCTYPE html>\n'+document.documentElement.outerHTML;
+const $=id=>document.getElementById(id);
+const read=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}};
+const write=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v));return true}catch{say('پاشەکەوتکردن کار ناکات');return false}};
+let timer;
+function say(t){$('msg').textContent=t;clearTimeout(timer);timer=setTimeout(()=>$('msg').textContent='',5000)}
+const enc=t=>new TextEncoder().encode(t);
+const b64=b=>btoa(String.fromCharCode(...new Uint8Array(b)));
+const unb64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+const EC={name:'ECDSA',namedCurve:'P-256'},ALG={name:'ECDSA',hash:'SHA-256'};
+async function copy(t){try{await navigator.clipboard.writeText(t);say('کۆپی کرا ✓')}catch{prompt('کۆپی بکە:',t)}}
+
+let acc=read('account',null),inside=read('inside',false),signup=false,key=read('adminKey',null),list=read('approved',[]);
+const views=['auth','phoneView','codeView','home','admin'];
+const show=id=>{views.forEach(v=>$(v).hidden=v!==id);$('adminLink').hidden=id==='admin'||!isBoss()};
+
+// دوگمەی ئەدمین تەنها لەو مۆبایلە دەردەکەوێت کە کلیلی نهێنی تێدایە
+const isBoss=()=>!!key&&(!PUBLIC_KEY||key.pub===PUBLIC_KEY);
+
+// ===== مەندووب =====
+async function valid(code){
+  try{
+    const pub=await crypto.subtle.importKey('raw',unb64(PUBLIC_KEY),EC,false,['verify']);
+    return await crypto.subtle.verify(ALG,pub,unb64(code.replace(/\s/g,'')),enc(acc.phone+'|'+acc.rid));
+  }catch{return false}
+}
+async function hash(text,salt){
+  const k=await crypto.subtle.importKey('raw',enc(text),'PBKDF2',false,['deriveBits']);
+  return b64(await crypto.subtle.deriveBits({name:'PBKDF2',hash:'SHA-256',salt:enc(salt),iterations:100000},k,256));
+}
+const newId=()=>[...crypto.getRandomValues(new Uint8Array(8))].map(x=>'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[x%32]).join('');
+async function route(){
+  if(!acc||!inside)return show('auth');
+  if(acc.code&&await valid(acc.code)){show('home');$('who').textContent=[acc.name,acc.email,acc.phone].join('\n');return}
+  if(!acc.phone)return show('phoneView');
+  show('codeView');
+  $('waText').textContent=`داواکاری چالاککردن\nناو: ${acc.name}\nجیمەیل: ${acc.email}\nمۆبایل: ${acc.phone}\nناسنامە: ${acc.rid}`;
+}
+function mode(s){
+  signup=s;$('name').hidden=!s;$('name').required=s;
+  $('tSign').className=s?'':'alt';$('tLogin').className=s?'alt':'';
+  $('go').textContent=s?'دروستکردنی ئەکاونت':'چوونەژوورەوە';
+}
+$('tLogin').onclick=()=>mode(false);
+$('tSign').onclick=()=>mode(true);
+$('authForm').onsubmit=async e=>{
+  e.preventDefault();
+  const email=$('email').value.trim().toLowerCase(),pass=$('pass').value;
+  if(signup){
+    if(acc)return say('لەم مۆبایلەدا پێشتر ئەکاونت هەیە');
+    const salt=newId();
+    acc={name:$('name').value.trim(),email,salt,h:await hash(pass,salt),phone:'',rid:newId()};write('account',acc);
+  }else if(!acc||acc.email!==email||acc.h!==await hash(pass,acc.salt))return say('جیمەیل یان وشەی نهێنی هەڵەیە');
+  inside=true;write('inside',true);e.target.reset();route();
+};
+$('phoneForm').onsubmit=e=>{
+  e.preventDefault();
+  const p=$('phone').value.replace(/[\s-]/g,'').replace(/^\+?964/,'0');
+  if(!/^07\d{9}$/.test(p))return say('ژمارەکە دروست نییە');
+  acc.phone=p;write('account',acc);route();
+};
+$('codeForm').onsubmit=async e=>{
+  e.preventDefault();
+  if(!PUBLIC_KEY)return say('ئەم فایلە هێشتا ڕێکنەخراوە');
+  if(!await valid($('code').value))return say('کۆدەکە هەڵەیە');
+  acc.code=$('code').value.replace(/\s/g,'');write('account',acc);e.target.reset();route();
+};
+$('change').onclick=()=>show('phoneView');
+$('copy').onclick=()=>copy($('waText').textContent);
+$('logout').onclick=()=>{inside=false;write('inside',false);route()};
+
+// ===== سوپەر ئەدمین =====
+function download(pub){
+  const html=SOURCE.replace(/const PUBLIC_KEY='[^']*';/,()=>"const PUBLIC_KEY='"+pub+"';");
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([html],{type:'text/html'}));
+  a.download='index.html';a.click();
+}
+function admin(){
+  show('admin');
+  const ready=key&&(!PUBLIC_KEY||key.pub===PUBLIC_KEY);
+  $('setup').hidden=!!ready;$('panel').hidden=!ready;
+  $('make').hidden=!!PUBLIC_KEY;
+  $('list').textContent='';
+  list.forEach(u=>{
+    const d=document.createElement('div');d.className='box';d.textContent=u.name+'\n'+u.phone;
+    const a=document.createElement('a');a.className='btn wa';a.textContent='💬 ناردنی کۆد';a.target='_blank';a.rel='noopener';
+    a.href='https://wa.me/964'+u.phone.slice(1)+'?text='+encodeURIComponent(u.code);
+    d.append(a);$('list').append(d);
+  });
+}
+$('make').onclick=async()=>{
+  const k=await crypto.subtle.generateKey(EC,true,['sign','verify']);
+  key={pub:b64(await crypto.subtle.exportKey('raw',k.publicKey)),priv:await crypto.subtle.exportKey('jwk',k.privateKey)};
+  if(!write('adminKey',key))return;
+  download(key.pub);admin();say('فایلی نوێ داگیرا. ئەوە بڵاوبکەرەوە و کلیلەکە پاشەکەوت بکە');
+};
+$('restoreBtn').onclick=()=>{
+  try{const k=JSON.parse($('restore').value);
+    if(!k.pub||!k.priv||(PUBLIC_KEY&&k.pub!==PUBLIC_KEY))throw 0;
+    key=k;write('adminKey',key);$('restore').value='';admin();
+  }catch{say('کلیلەکە دروست نییە')}
+};
+$('signForm').onsubmit=async e=>{
+  e.preventDefault();
+  const t=$('request').value;
+  const get=l=>(t.match(new RegExp(l+':\\s*(.+)'))||[])[1]?.trim()||'';
+  const u={name:get('ناو'),phone:get('مۆبایل'),rid:get('ناسنامە')};
+  if(!/^07\d{9}$/.test(u.phone)||!u.rid)return say('نامەکە تەواو نییە');
+  const priv=await crypto.subtle.importKey('jwk',key.priv,EC,false,['sign']);
+  u.code=b64(await crypto.subtle.sign(ALG,priv,enc(u.phone+'|'+u.rid)));
+  list=[u,...list.filter(x=>x.rid!==u.rid)];write('approved',list);e.target.reset();admin();
+};
+$('backup').onclick=()=>copy(JSON.stringify(key));
+$('download').onclick=()=>download(key.pub);
+$('adminLink').onclick=admin;
+$('back').onclick=()=>{history.replaceState(null,'',location.pathname);route()};
+window.onhashchange=()=>location.hash==='#admin'?admin():route();
+mode(false);if(location.hash==='#admin')admin();else route();
+</script>
+</body>
+</html>
